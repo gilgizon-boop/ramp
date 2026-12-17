@@ -50,6 +50,7 @@
     shoot: () => sfx(700, 350, 0.06, 'square', 0.04),
     climb: () => sfx(220, 330, 0.08, 'triangle', 0.06),
     fall: () => sfx(90, 40, 0.25, 'sawtooth', 0.12),
+    jump: () => sfx(200, 520, 0.15, 'triangle', 0.08),
   };
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -104,7 +105,7 @@
     monster = {
       x, y: GROUND, vx: 0, vy: 0, w: 64, h: 76, dir: 1,
       onGround: true, climbing: null, floorIndex: 0, climbCd: 0,
-      hp: 100, maxhp: 100, inv: 0, punch: 0, punchCd: 0, fallFrom: GROUND,
+      hp: 100, maxhp: 100, inv: 0, punch: 0, punchCd: 0, fallFrom: GROUND, chew: 0, upper: false,
     };
   }
 
@@ -135,7 +136,7 @@
     const count = Math.min(4 + n, 9);
     let x = 220;
     for (let i = 0; i < count; i++) {
-      const fl = Math.min(5 + Math.floor(Math.random() * 3) + Math.floor(n / 2), 13);
+      const fl = Math.min(5 + Math.floor(Math.random() * 3) + Math.floor(n / 2), 9);
       buildings.push(makeBuilding(x, fl));
       x += 230 + rand(0, 130);
     }
@@ -144,7 +145,7 @@
       civs.push(makeCiv(rand(140, WORLD_W - 140)));
     }
     if (n >= 2) {
-      enemies.push({ type: 'heli', x: WORLD_W / 2, y: 200, w: 64, h: 30, hp: 4, dir: 1, cd: 2, bob: 0, score: 800 });
+      enemies.push({ type: 'heli', x: WORLD_W / 2, y: 200, w: 64, h: 30, hp: 1, dir: 1, cd: 2, bob: 0, score: 800 });
     }
     resetMonster(120);
     camX = 0;
@@ -177,7 +178,7 @@
 
   function tryClimb() {
     const m = monster;
-    if (m.climbCd > 0) return;
+    if (m.climbCd > 0) return false;
     const cx = m.x + m.w / 2;
     for (const b of buildings) {
       if (b.state !== 'idle' || b.floors.length === 0) continue;
@@ -188,9 +189,10 @@
         m.vy = 0;
         m.climbCd = 0.25;
         SFX.climb();
-        return;
+        return true;
       }
     }
+    return false;
   }
 
   function detachClimb(push) {
@@ -269,12 +271,16 @@
   function doPunch() {
     const m = monster;
     SFX.punch();
-    const px = m.x + m.w / 2 + m.dir * 42;
-    const py = m.y - m.h * 0.6;
+    const upper = keys['ArrowUp'] || keys['KeyW'];
+    m.upper = upper;
+    const px = m.x + m.w / 2 + m.dir * (upper ? 20 : 42);
+    const py = upper ? m.y - m.h - 30 : m.y - m.h * 0.6;
+    const reachX = upper ? 52 : 58;
+    const reachY = upper ? 95 : 62;
 
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
-      if (Math.abs(px - e.x) < 58 && Math.abs(py - (e.y - e.h / 2)) < 62) {
+      if (Math.abs(px - e.x) < reachX && Math.abs(py - (e.y - e.h / 2)) < reachY) {
         e.hp--;
         e.flash = 0.15;
         e.x += m.dir * 16;
@@ -284,17 +290,6 @@
           addText(e.x, e.y - e.h - 10, '+' + e.score, '#ffd76e');
           enemies.splice(i, 1);
         }
-      }
-    }
-
-    for (let i = civs.length - 1; i >= 0; i--) {
-      const c = civs[i];
-      if (c.x > m.x - 12 && c.x < m.x + m.w + 12 && m.y > GROUND - 100) {
-        civs.splice(i, 1);
-        m.hp = Math.min(m.maxhp, m.hp + 15);
-        score += 200;
-        addText(c.x, GROUND - 50, 'ХРУМ! +200', '#8ef58e');
-        SFX.eat();
       }
     }
 
@@ -320,7 +315,7 @@
       }
     } else if (r >= 0.55 && helis < 1 + Math.floor(level / 2) && time > 6) {
       const x = Math.random() < 0.5 ? camX - 80 : camX + W + 80;
-      enemies.push({ type: 'heli', x, y: rand(140, 260), w: 64, h: 30, hp: 4, dir: 1, cd: rand(1.2, 2), bob: rand(0, 6), score: 800 });
+      enemies.push({ type: 'heli', x, y: rand(140, 260), w: 64, h: 30, hp: 1, dir: 1, cd: rand(1.2, 2), bob: rand(0, 6), score: 800 });
     }
   }
 
@@ -347,7 +342,7 @@
         e.bob += dt * 3;
         const tx = mcx + Math.sin(time * 0.6) * 170;
         e.x += clamp(tx - e.x, -95 * dt, 95 * dt);
-        const ty = clamp(mcy - 170, 110, 330) + Math.sin(e.bob) * 12;
+        const ty = clamp(mcy - 140 + Math.sin(e.bob) * 70, 60, GROUND - 130);
         e.y += clamp(ty - e.y, -70 * dt, 70 * dt);
         e.cd -= dt;
         if (e.cd <= 0) { e.cd = rand(1.6, 2.4); fire(e, mcx, mcy, 270, 8); }
@@ -412,6 +407,7 @@
     m.inv = Math.max(0, m.inv - dt);
     m.climbCd = Math.max(0, m.climbCd - dt);
     if (m.punch > 0) m.punch -= dt;
+    if (m.chew > 0) m.chew -= dt;
 
     const L = keys['ArrowLeft'] || keys['KeyA'];
     const R = keys['ArrowRight'] || keys['KeyD'];
@@ -440,10 +436,19 @@
 
     if (!m.climbing) {
       if (m.onGround) {
-        m.vx = (R ? 200 : 0) - (L ? 200 : 0);
+        const chewSlow = m.chew > 0 ? 0.35 : 1;
+        m.vx = ((R ? 200 : 0) - (L ? 200 : 0)) * chewSlow;
         if (R) m.dir = 1;
         if (L) m.dir = -1;
-        if (U) tryClimb();
+        if (U && m.climbCd <= 0) {
+          if (!tryClimb()) {
+            m.vy = -950;
+            m.onGround = false;
+            m.fallFrom = m.y;
+            m.climbCd = 0.3;
+            SFX.jump();
+          }
+        }
       }
       m.x += m.vx * dt;
       if (!m.onGround) {
@@ -462,6 +467,20 @@
         }
       }
       m.x = clamp(m.x, 10, WORLD_W - m.w - 10);
+    }
+
+    if (m.chew <= 0 && m.y > GROUND - 100) {
+      for (let i = civs.length - 1; i >= 0; i--) {
+        const c = civs[i];
+        if (c.x > m.x - 8 && c.x < m.x + m.w + 8) {
+          civs.splice(i, 1);
+          m.chew = 0.6;
+          m.hp = Math.min(m.maxhp, m.hp + 15);
+          score += 200;
+          addText(c.x, GROUND - 50, 'ХРУМ! +200', '#8ef58e');
+          SFX.eat();
+        }
+      }
     }
 
     if ((keys['Space'] || keys['KeyJ'] || keys['KeyX']) && m.punchCd <= 0) {
@@ -600,6 +619,13 @@
     ctx.ellipse(s * 12, -80 - bob, 9, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    if (m.chew > 0) {
+      ctx.fillStyle = '#5b2f16';
+      ctx.beginPath();
+      ctx.ellipse(s * 12, -78 - bob, 7, 3 + 3 * Math.abs(Math.sin(time * 24)), 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.fillStyle = '#fff';
     ctx.beginPath();
     ctx.arc(s * 4 - 4, -88 - bob, 4, 0, Math.PI * 2);
@@ -625,14 +651,25 @@
     ctx.strokeStyle = c1;
     ctx.lineWidth = 11;
     ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(s * 12, -62 - bob);
-    ctx.lineTo(s * (28 + ext), -56 - bob + (1 - p) * 6);
-    ctx.stroke();
-    ctx.fillStyle = c2;
-    ctx.beginPath();
-    ctx.arc(s * (30 + ext), -56 - bob, 9, 0, Math.PI * 2);
-    ctx.fill();
+    if (m.upper && m.punch > 0) {
+      ctx.beginPath();
+      ctx.moveTo(s * 12, -62 - bob);
+      ctx.lineTo(s * (16 + ext * 0.4), -84 - bob - ext);
+      ctx.stroke();
+      ctx.fillStyle = c2;
+      ctx.beginPath();
+      ctx.arc(s * (18 + ext * 0.4), -88 - bob - ext, 9, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(s * 12, -62 - bob);
+      ctx.lineTo(s * (28 + ext), -56 - bob + (1 - p) * 6);
+      ctx.stroke();
+      ctx.fillStyle = c2;
+      ctx.beginPath();
+      ctx.arc(s * (30 + ext), -56 - bob, 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.restore();
   }
@@ -912,8 +949,8 @@
       dim(0.55);
       centerText('R A M P', H / 2 - 80, 52, '#ffd76e');
       centerText('Гигантский монстр против города', H / 2 - 36, 20, '#9fb4ff');
-      centerText('Ходьба: ← → или A D · Лезть на здание: ↑ · Кулак: ПРОБЕЛ', H / 2 + 6, 16, '#cfd8ff');
-      centerText('Рушите этажи и здания, ешьте зевак, бейте технику, уворачивайтесь от пуль', H / 2 + 32, 14, '#8892b8');
+      centerText('Ходьба: ← → или A D · Прыжок/лезть на здание: ↑ · Кулак: ПРОБЕЛ · Апперкот: ↑ + ПРОБЕЛ', H / 2 + 6, 15, '#cfd8ff');
+      centerText('Рушите этажи и здания, жуйте зевак при касании, сбивайте вертолёты одним ударом', H / 2 + 32, 14, '#8892b8');
       centerText('Сносите все здания уровня, чтобы перейти дальше', H / 2 + 54, 14, '#8892b8');
       if (Math.floor(time * 2) % 2 === 0) centerText('Нажмите ENTER или ПРОБЕЛ', H / 2 + 104, 18, '#8ef58e');
     } else if (state === 'over') {
