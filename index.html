@@ -3,16 +3,50 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RAMP — монстр против города</title>
+  <title>RAMP — Baboon Rampage</title>
+  <meta name="description" content="RAMP — гигантский бабуин-кайдзю рушит город: уворачивайся от хейтеров, разрушай здания, съедай тредчан. Браузерная игра.">
+  <meta name="theme-color" content="#1d130b">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="RAMP — Baboon Rampage">
+  <meta property="og:description" content="Гигантский бабуин против города. Рушите здания, уворачивайтесь от хейтеров, жуйте тредчан.">
+  <meta property="og:image" content="assets/og-preview.jpg">
+  <meta property="og:locale" content="ru_RU">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <main>
-    <canvas id="game" width="960" height="540"></canvas>
+    <div class="crt-frame">
+      <div class="crt-screen">
+        <canvas id="game" width="960" height="540"></canvas>
+        <div class="crt-overlay" aria-hidden="true"></div>
+      </div>
+    </div>
     <p class="hint">
-      ← → / A D — ходить · ↑ / W — прыжок (у здания — залезть) · ↓ / S — слезть ·
-      ПРОБЕЛ — кулак, с ↑ — апперкот · зеваки съедаются при касании · P — пауза
+      ← → / A D — ходить · ↑ / W — прыжок (у края здания — залезть) · ↓ / S — слезть ·
+      ПРОБЕЛ — кулак, с ↑ — апперкот · зеваки съедаются при касании · P — пауза · M — звук · C — эффекты
     </p>
+    <div class="settings">
+      <button id="btn-mute" type="button">Звук: вкл</button>
+      <button id="btn-calm" type="button">Эффекты: полные</button>
+    </div>
+    <details class="ach" id="ach-panel">
+      <summary>Ачивки, перки и бонусы</summary>
+      <ul id="ach-list"></ul>
+    </details>
+    <div class="touch" aria-label="Сенсорное управление">
+      <div class="pad">
+        <button type="button" data-key="ArrowLeft" aria-label="Влево">◀</button>
+        <button type="button" data-key="ArrowRight" aria-label="Вправо">▶</button>
+      </div>
+      <div class="pad">
+        <button type="button" data-key="ArrowDown" aria-label="Слезть">▼</button>
+        <button type="button" data-key="ArrowUp" aria-label="Прыжок и лезть">▲</button>
+        <button type="button" data-key="KeyJ" class="punch" aria-label="Кулак">✊</button>
+        <button type="button" data-action="pause" aria-label="Пауза">⏸</button>
+      </div>
+    </div>
   </main>
   <script src="js/main.js"></script>
 </body>
