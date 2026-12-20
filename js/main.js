@@ -1376,26 +1376,19 @@
       const footSquash = moving ? Math.pow(contact, 6) : 0;
       ctx.scale(dir * pose.sx * breatheX * squashX * (1 + footSquash * 0.025),
         pose.sy * breatheY * squashY * (1 - footSquash * 0.03));
-      // Спрайты нарисованы смотрящими влево: разворачиваем по направлению движения
-      ctx.save();
-      ctx.scale(-1, 1);
       ctx.drawImage(sheet,
         (idx % 4) * BABOON_FRAME_W, Math.floor(idx / 4) * BABOON_FRAME_H,
         BABOON_FRAME_W, BABOON_FRAME_H,
         -drawW * 0.5, -drawH + 5, drawW, drawH);
-      ctx.restore();
 
       // Жевание поверх спрайта: открытая пасть в зоне морды
       if (m.chew > 0 && m.punch <= 0 && !m.climbing) {
-        ctx.save();
-        ctx.scale(-1, 1);
         ctx.fillStyle = INK;
         ctx.beginPath();
         ctx.ellipse(7, -143, 10, 3.5 + 3 * Math.abs(Math.sin(time * 24)), 0.05, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = PAPER;
         ctx.fillRect(1, -147, 12, 2);
-        ctx.restore();
       }
 
       // Комиксный акцент в момент контакта удара.
