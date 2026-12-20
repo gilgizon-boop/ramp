@@ -551,14 +551,29 @@
       const y = s.y - h - rise;
       ctx.globalAlpha = alpha;
       ctx.beginPath();
-      ctx.moveTo(s.x - 6, y + h);
+      ctx.moveTo(s.x - 6, y + h - 3);
       ctx.lineTo(s.x, y + h + 9);
-      ctx.lineTo(s.x + 6, y + h);
+      ctx.lineTo(s.x + 6, y + h - 3);
+      ctx.closePath();
+      ctx.fillStyle = s.hater ? DARK : PAPER;
+      ctx.fill();
       rr(x, y, w, h, 8);
       ctx.fillStyle = s.hater ? DARK : PAPER;
       ctx.fill();
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(s.x - 6, y + h - 3);
+      ctx.lineTo(s.x, y + h + 9);
+      ctx.lineTo(s.x + 6, y + h - 3);
+      ctx.closePath();
+      ctx.fillStyle = s.hater ? DARK : PAPER;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(s.x - 6, y + h - 3);
+      ctx.lineTo(s.x, y + h + 9);
+      ctx.lineTo(s.x + 6, y + h - 3);
       ctx.stroke();
       ctx.fillStyle = s.hater ? CREAM : INK;
       ctx.fillText(s.s, s.x, y + 17);
@@ -915,7 +930,7 @@
       s.y += s.vy * dt;
       s.t -= dt;
       let dead = s.t <= 0 || s.y > H + 40 || s.x < camX - 80 || s.x > camX + W + 80;
-      if (!dead && m.inv <= 0 && s.x > m.x && s.x < m.x + m.w && s.y > m.y - m.h && s.y < m.y) {
+      if (!dead && state === 'play' && m.inv <= 0 && s.x > m.x && s.x < m.x + m.w && s.y > m.y - m.h && s.y < m.y) {
         if (skyStorm() && s.no % 3 === 0) {          // «Гроза неба»: каждый третий выстрел без урона
           addText(m.x + m.w / 2, m.y - m.h - 6, 'БЕЗ УРОНА', PAPER);
         } else {
@@ -1063,9 +1078,7 @@
     updateEnemies(dt);
     updateCivs(dt);
     updateExits(dt);
-    updateBricks(dt);
     updateShouts(dt);
-    updateShots(dt);
 
     spawnT -= dt;
     if (spawnT <= 0) {
@@ -1132,6 +1145,10 @@
         startLevel(level);
         state = 'play';
       }
+    }
+    if (state === 'play' || state === 'clear') {
+      updateBricks(dt);
+      updateShots(dt);
     }
     updateFx(dt);
     updateToasts(dt);
@@ -1359,10 +1376,27 @@
       const footSquash = moving ? Math.pow(contact, 6) : 0;
       ctx.scale(dir * pose.sx * breatheX * squashX * (1 + footSquash * 0.025),
         pose.sy * breatheY * squashY * (1 - footSquash * 0.03));
+      // Спрайты нарисованы смотрящими влево: разворачиваем по направлению движения
+      ctx.save();
+      ctx.scale(-1, 1);
       ctx.drawImage(sheet,
         (idx % 4) * BABOON_FRAME_W, Math.floor(idx / 4) * BABOON_FRAME_H,
         BABOON_FRAME_W, BABOON_FRAME_H,
         -drawW * 0.5, -drawH + 5, drawW, drawH);
+      ctx.restore();
+
+      // Жевание поверх спрайта: открытая пасть в зоне морды
+      if (m.chew > 0 && m.punch <= 0 && !m.climbing) {
+        ctx.save();
+        ctx.scale(-1, 1);
+        ctx.fillStyle = INK;
+        ctx.beginPath();
+        ctx.ellipse(7, -143, 10, 3.5 + 3 * Math.abs(Math.sin(time * 24)), 0.05, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(1, -147, 12, 2);
+        ctx.restore();
+      }
 
       // Комиксный акцент в момент контакта удара.
       if (punchSnap > 0.72) {
@@ -1958,6 +1992,7 @@
     ctx.fillStyle = INK; ctx.fillRect(0, GROUND + 13, WORLD_W, 3);
     ctx.fillStyle = DARK; ctx.fillRect(0, GROUND + 16, WORLD_W, H - GROUND - 16);
     for (let x = 18; x < WORLD_W; x += 110) {
+      if (x < camX - 60 || x > camX + W + 60) continue;
       ctx.fillStyle = CREAM;
       rr(x, GROUND + 44, 48, 4, 2);
       ctx.fill();
@@ -1968,6 +2003,7 @@
 
     // Старые уличные фонари
     for (let x = 80; x < WORLD_W; x += 310) {
+      if (x < camX - 60 || x > camX + W + 60) continue;
       ctx.fillStyle = DARK; ctx.strokeStyle = INK; ctx.lineWidth = 2;
       rr(x, GROUND - 14, 5, 15, 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = PAPER;
@@ -2205,9 +2241,11 @@
       if (sx + b.w < 0 || sx > W) continue;
       ctx.fillStyle = '#5c4328';
       rr(sx, GROUND - b.h, b.w, b.h, 3); ctx.fill();
-      for (let wy = GROUND - b.h + 17; wy < GROUND - 12; wy += 22) {
-        for (let wx = sx + 9; wx < sx + b.w - 8; wx += 18) {
-          ctx.fillStyle = ((Math.floor(wx + wy) % 5) < 2) ? 'rgba(255, 243, 212, 0.45)' : 'rgba(217, 190, 141, 0.22)';
+      let iy = 0;
+      for (let wy = GROUND - b.h + 17; wy < GROUND - 12; wy += 22, iy++) {
+        let ix = 0;
+        for (let wx = sx + 9; wx < sx + b.w - 8; wx += 18, ix++) {
+          ctx.fillStyle = (((ix * 7 + iy * 13 + Math.floor(b.x)) % 5) < 2) ? 'rgba(255, 243, 212, 0.45)' : 'rgba(217, 190, 141, 0.22)';
           rr(wx, wy, 7, 10, 1); ctx.fill();
         }
       }
