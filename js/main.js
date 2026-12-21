@@ -2061,7 +2061,7 @@
     ctx.strokeStyle = LIGHT; ctx.lineWidth = 2.4; ctx.stroke();
 
     ctx.fillStyle = CREAM; ctx.font = 'bold 11px Georgia, serif'; ctx.textAlign = 'left';
-    ctx.fillText('КАЙДЗЮ · ЗАПАС СИЛ', 26, 31);
+    ctx.fillText('ПАВИАН · ЗАПАС СИЛ', 26, 31);
 
     ctx.fillStyle = DARK; rr(25, 38, 205, 17, 6); ctx.fill();
     const hpc = Math.max(0, m.hp / m.maxhp);
