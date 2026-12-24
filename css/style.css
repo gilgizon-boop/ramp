@@ -164,4 +164,4 @@ body.fs #joy { width: 108px; height: 108px; }
 }
 #rotate .icon { font-size: 46px; animation: rot 1.8s ease-in-out infinite; }
 @keyframes rot { 0%, 20% { transform: rotate(0deg); } 65%, 100% { transform: rotate(90deg); } }
-@media (pointer: coarse) and (orientation: portrait) { body.fs #rotate { display: flex; } }
+@media (pointer: coarse) and (orientation: portrait) { #rotate { display: flex; } }

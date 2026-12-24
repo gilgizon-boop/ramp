@@ -2376,7 +2376,12 @@
     if (!fsEl) {
       const el = document.documentElement;
       const req = el.requestFullscreen || el.webkitRequestFullscreen;
-      if (req) req.call(el);
+      if (req) {
+        const p = req.call(el);
+        if (p && p.catch) p.catch(() => { document.body.classList.toggle('fs', !document.body.classList.contains('fs')); });
+      } else {
+        document.body.classList.toggle('fs');
+      }
       document.body.classList.add('fs');
       try {
         const so = screen.orientation;
