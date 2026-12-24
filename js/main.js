@@ -2275,6 +2275,9 @@
       paused = false;
       startLevel(1);
       state = 'play';
+      // Перки заработаны по общей статистике за всё время и остаются активными в новой игре
+      const perksOn = Object.keys(PERKS).filter((id) => perkOn(id)).map((id) => PERKS[id].title);
+      if (perksOn.length) toast('ПЕРКИ АКТИВНЫ: ' + perksOn.join(' · '));
     }
   }
 
