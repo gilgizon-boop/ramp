@@ -165,3 +165,18 @@ body.fs #joy { width: 108px; height: 108px; }
 #rotate .icon { font-size: 46px; animation: rot 1.8s ease-in-out infinite; }
 @keyframes rot { 0%, 20% { transform: rotate(0deg); } 65%, 100% { transform: rotate(90deg); } }
 @media (pointer: coarse) and (orientation: portrait) { #rotate { display: flex; } }
+
+/* --- Кнопка-призыв: полный экран на телефоне --- */
+.fs-cta {
+  display: none; position: fixed; z-index: 40;
+  top: calc(10px + env(safe-area-inset-top, 0px)); right: 12px;
+  font: bold 15px Georgia, serif; color: #f3e7cf; background: #1d130b;
+  border: 2px solid #c9a977; border-radius: 12px; padding: 12px 18px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.6); cursor: pointer;
+  animation: fs-pulse 1.6s ease-in-out infinite;
+}
+@keyframes fs-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 6px 18px rgba(0,0,0,0.6); }
+  50% { transform: scale(1.06); box-shadow: 0 8px 24px rgba(212,168,98,0.45); }
+}
+@media (pointer: coarse) { body:not(.fs) .fs-cta { display: block; } }

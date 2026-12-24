@@ -240,7 +240,7 @@
   // --- Бонусы, перки и ачивки ---
   // Бонусы текущей игры (сбрасываются): ХП растёт за тредчан, жизни — за пехоту
   let runMaxHp = 100;
-  let run = { fans: 0, soldiers: 0 };
+  let run = { fans: 0, soldiers: 0, tanks: 0, heliAir: 0 };
   // Статистика за всё время (хранится в localStorage): открывает ачивки и перки
   let totals = store.get('totals', { bld: 0, hate: 0, fans: 0, tanks: 0, heliAir: 0, soldiers: 0 });
   let achieved = store.get('ach', []);
@@ -306,8 +306,12 @@
       }
     } else if (e.type === 'tank') {
       gainTotal('tanks');
+      run.tanks = (run.tanks || 0) + 1;
+      if (run.tanks === PERKS.tankshock.need) { score += 500; toast('ПЕРК ЗАРАБОТАН В ИГРЕ: Танкошмар (+500)'); }
     } else if (e.type === 'heli' && airborne) {
       gainTotal('heliAir');
+      run.heliAir = (run.heliAir || 0) + 1;
+      if (run.heliAir === PERKS.storm.need) { score += 500; toast('ПЕРК ЗАРАБОТАН В ИГРЕ: Гроза неба (+500)'); }
     }
     gainTotal('hate');
   }
@@ -2093,7 +2097,11 @@
     ctx.fillText('РАЙОН ' + (level <= CAMPAIGN_LEVELS ? level + '/' + CAMPAIGN_LEVELS : level) + ' · ЦЕЛЕЙ ' + buildings.length, W - 31, 64);
 
     // Активные перки под панелью здоровья
-    const perksOn = Object.keys(PERKS).filter((id) => perkOn(id)).map((id) => PERKS[id].title.toUpperCase());
+    const perksOn = Object.keys(PERKS).map((id) => {
+      const p = PERKS[id];
+      const runHave = id === 'tankshock' ? (run.tanks || 0) : (run.heliAir || 0);
+      return p.title.toUpperCase() + (perkOn(id) ? '' : ' ' + runHave + '/' + p.need);
+    });
     if (perksOn.length) {
       const label = 'ПЕРКИ: ' + perksOn.join(' · ');
       ctx.font = 'bold 11px Georgia, serif';
@@ -2271,7 +2279,7 @@
       level = 1;
       lives = 3;
       runMaxHp = 100;
-      run = { fans: 0, soldiers: 0 };
+      run = { fans: 0, soldiers: 0, tanks: 0, heliAir: 0 };
       paused = false;
       startLevel(1);
       state = 'play';
@@ -2398,6 +2406,7 @@
     }
   };
   if (btnFs) btnFs.addEventListener('click', toggleFullscreen);
+  document.querySelectorAll('[data-fs]').forEach((b) => b.addEventListener('click', toggleFullscreen));
   document.addEventListener('fullscreenchange', () => {
     document.body.classList.toggle('fs', !!document.fullscreenElement);
   });
