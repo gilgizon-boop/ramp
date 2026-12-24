@@ -2328,6 +2328,75 @@
     if (state !== 'play') window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter' }));
   });
 
+  // --- Джойстик: аналоговое движение (влево/вправо/вверх/вниз) ---
+  const joy = document.getElementById('joy');
+  if (joy) {
+    const knob = joy.querySelector('.knob');
+    let joyId = null;
+    const dead = 14;
+    const setKeys = (dx, dy) => {
+      keys['ArrowLeft'] = dx < -dead;
+      keys['ArrowRight'] = dx > dead;
+      keys['ArrowUp'] = dy < -dead * 1.4;
+      keys['ArrowDown'] = dy > dead * 1.4;
+      if (knob) knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    };
+    const move = (e) => {
+      const r = joy.getBoundingClientRect();
+      let dx = e.clientX - (r.left + r.width / 2);
+      let dy = e.clientY - (r.top + r.height / 2);
+      const max = r.width / 2 - 12;
+      const dist = Math.hypot(dx, dy);
+      if (dist > max) { dx = dx / dist * max; dy = dy / dist * max; }
+      setKeys(dx, dy);
+    };
+    const end = (e) => {
+      joyId = null;
+      setKeys(0, 0);
+      if (knob) knob.style.transform = '';
+      try { joy.releasePointerCapture(e.pointerId); } catch (err) {}
+    };
+    joy.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      joyId = e.pointerId;
+      try { joy.setPointerCapture(e.pointerId); } catch (err) {}
+      audioInit();
+      if (state !== 'play') window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter' }));
+      move(e);
+    });
+    joy.addEventListener('pointermove', (e) => { if (joyId === e.pointerId) move(e); });
+    joy.addEventListener('pointerup', end);
+    joy.addEventListener('pointercancel', end);
+  }
+
+  // --- Полный экран и горизонтальный режим ---
+  const btnFs = document.getElementById('btn-fs');
+  const toggleFullscreen = () => {
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!fsEl) {
+      const el = document.documentElement;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) req.call(el);
+      document.body.classList.add('fs');
+      try {
+        const so = screen.orientation;
+        if (so && so.lock) so.lock('landscape').catch(() => {});
+      } catch (err) {}
+      audioInit();
+    } else {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) exit.call(document);
+      document.body.classList.remove('fs');
+    }
+  };
+  if (btnFs) btnFs.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', () => {
+    document.body.classList.toggle('fs', !!document.fullscreenElement);
+  });
+  document.addEventListener('webkitfullscreenchange', () => {
+    document.body.classList.toggle('fs', !!document.webkitFullscreenElement);
+  });
+
   // Кнопки звука и эффектов
   document.getElementById('btn-mute').addEventListener('click', toggleMute);
   document.getElementById('btn-calm').addEventListener('click', toggleCalm);

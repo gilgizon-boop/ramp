@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>RAMP — Baboon Rampage</title>
   <meta name="description" content="RAMP — гигантский бабуин: рушите домики, жуйте фанатов, отбивайтесь от хейтеров. Браузерная игра.">
   <meta name="theme-color" content="#1d130b">
@@ -31,12 +31,14 @@
     <div class="settings">
       <button id="btn-mute" type="button">Звук: вкл</button>
       <button id="btn-calm" type="button">Эффекты: полные</button>
+      <button id="btn-fs" type="button">Во весь экран</button>
     </div>
     <details class="ach" id="ach-panel">
       <summary>Ачивки, перки и бонусы</summary>
       <ul id="ach-list"></ul>
     </details>
     <div class="touch" aria-label="Сенсорное управление">
+      <div class="joy-row"><div id="joy" aria-label="Джойстик движения"><div class="knob"></div></div></div>
       <div class="pad">
         <button type="button" data-key="ArrowLeft" aria-label="Влево">◀</button>
         <button type="button" data-key="ArrowRight" aria-label="Вправо">▶</button>
@@ -49,6 +51,6 @@
       </div>
     </div>
   </main>
-  <script src="js/main.js?v=6"></script>
+  <script src="js/main.js?v=7"></script>
 </body>
 </html>

@@ -1,1 +1,167 @@
-hello
+:root { color-scheme: dark; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { min-height: 100%; }
+
+body {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-x: hidden;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(168, 128, 72, 0.16), transparent 55%),
+    radial-gradient(ellipse at 50% 100%, rgba(74, 52, 28, 0.25), transparent 50%),
+    linear-gradient(160deg, #0d0906 0%, #1c140d 50%, #0f0a07 100%);
+  font-family: "Georgia", "Trebuchet MS", serif;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  width: 100%;
+}
+
+.crt-frame {
+  padding: 16px;
+  border-radius: 26px;
+  background: linear-gradient(145deg, #2b2017, #17100b 65%, #241911);
+  border: 2px solid #4d3927;
+  box-shadow:
+    0 32px 90px rgba(0, 0, 0, 0.8),
+    inset 0 2px 6px rgba(245, 224, 180, 0.12),
+    inset 0 -4px 12px rgba(0, 0, 0, 0.7);
+}
+
+.crt-screen {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #140e09;
+  box-shadow:
+    inset 0 0 0 3px #120b06,
+    0 0 28px rgba(212, 168, 98, 0.18);
+}
+
+canvas {
+  display: block;
+  width: min(960px, calc(100vw - 64px));
+  height: auto;
+  filter: saturate(1.08) contrast(1.04) brightness(1.02);
+}
+
+.crt-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 18px;
+  background:
+    /* Горизонтальные сканлайны */
+    repeating-linear-gradient(
+      to bottom,
+      rgba(18, 12, 6, 0) 0px,
+      rgba(18, 12, 6, 0) 2px,
+      rgba(18, 12, 6, 0.08) 3px,
+      rgba(18, 12, 6, 0.08) 4px
+    ),
+    /* Лёгкий блик выпуклого стекла */
+    radial-gradient(ellipse at 30% 15%, rgba(255, 240, 200, 0.08), transparent 45%),
+    /* Тёмная виньетка по краям */
+    radial-gradient(ellipse at 50% 50%, transparent 56%, rgba(12, 7, 4, 0.62) 100%);
+  box-shadow: inset 0 0 60px rgba(10, 6, 3, 0.65);
+  animation: crt-flicker 0.32s infinite alternate;
+}
+
+@keyframes crt-flicker {
+  0% { opacity: 0.94; }
+  100% { opacity: 1; }
+}
+
+.hint {
+  color: #d8c29d;
+  font-size: 13px;
+  text-align: center;
+  max-width: 960px;
+  line-height: 1.7;
+  letter-spacing: 0.3px;
+  text-shadow: 0 2px 4px #090603;
+}
+
+@media (max-width: 600px) {
+  main { padding: 10px; gap: 10px; }
+  .crt-frame { padding: 8px; border-radius: 18px; }
+  canvas { width: calc(100vw - 36px); }
+  .hint { font-size: 11px; }
+}
+
+/* --- Настройки и сенсорное управление --- */
+.settings { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+.settings button,
+.touch button {
+  font: bold 13px Georgia, serif;
+  background: #1d130b;
+  color: #f3e7cf;
+  border: 2px solid #c9a977;
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.touch { display: none; margin-top: 10px; }
+.touch .pad { display: flex; gap: 12px; justify-content: center; margin: 6px auto; }
+.touch button { width: 68px; height: 58px; font-size: 22px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.touch button.on { background: #c9a977; color: #1d130b; }
+canvas { touch-action: none; }
+@media (pointer: coarse) { .touch { display: block; } }
+body.calm .crt-overlay { animation: none; }
+
+@media (pointer: coarse) { .hint { display: none; } }
+
+/* --- Ачивки и перки --- */
+.ach { max-width: 640px; margin: 12px auto 0; color: #f3e7cf; font: 14px Georgia, serif; }
+.ach summary { cursor: pointer; font-weight: bold; text-align: center; }
+.ach ul { list-style: none; padding: 8px 0 0; margin: 0; }
+.ach li { padding: 5px 0; border-bottom: 1px solid #4a3828; color: #c9a977; }
+.ach li.got { color: #f3e7cf; }
+.ach li span { float: right; font-weight: bold; }
+
+/* --- Джойстик --- */
+.joy-row { display: none; }
+@media (pointer: coarse) { .joy-row { display: flex; justify-content: center; margin: 8px 0 2px; } }
+#joy {
+  position: relative; width: 124px; height: 124px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(29,19,11,0.9), rgba(29,19,11,0.55));
+  border: 2px solid #c9a977; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+#joy .knob {
+  position: absolute; left: 50%; top: 50%; width: 54px; height: 54px;
+  margin: -27px 0 0 -27px; border-radius: 50%; background: #c9a977;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.55); pointer-events: none;
+}
+
+/* --- Полный экран --- */
+body.fs main { padding: 0; gap: 0; }
+body.fs .crt-frame { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; width: 100%; }
+body.fs .crt-screen { border-radius: 0; box-shadow: none; width: 100vw; }
+body.fs canvas { width: 100vw; height: 100vh; object-fit: contain; }
+body.fs .crt-overlay { border-radius: 0; }
+body.fs .hint, body.fs .settings, body.fs .ach { display: none; }
+body.fs .touch {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  margin: 0; padding: 10px 18px calc(10px + env(safe-area-inset-bottom, 0px));
+  display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
+}
+body.fs .touch .joy-row { display: block; margin: 0; pointer-events: auto; }
+body.fs .touch .pad { margin: 0; pointer-events: auto; }
+body.fs #joy { width: 108px; height: 108px; }
+
+/* --- Подсказка повернуть телефон --- */
+#rotate {
+  display: none; position: fixed; inset: 0; z-index: 50; background: #0d0906;
+  color: #f3e7cf; font: 16px Georgia, serif; text-align: center;
+  align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+}
+#rotate .icon { font-size: 46px; animation: rot 1.8s ease-in-out infinite; }
+@keyframes rot { 0%, 20% { transform: rotate(0deg); } 65%, 100% { transform: rotate(90deg); } }
+@media (pointer: coarse) and (orientation: portrait) { body.fs #rotate { display: flex; } }
