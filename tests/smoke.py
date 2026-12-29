@@ -38,7 +38,10 @@ def main():
         page.wait_for_timeout(200)
         page.keyboard.up("ArrowUp")
         page.wait_for_timeout(300)
-        check(not errors, "ввод (старт, ходьба, удар, прыжок) без ошибок в консоли")
+        page.keyboard.press("Shift")
+        page.keyboard.press("KeyR")
+        page.wait_for_timeout(300)
+        check(not errors, "ввод (старт, ходьба, удар, прыжок, рывок, ракета) без ошибок в консоли")
 
         page.keyboard.press("KeyM")                       # звук выкл
         stored = page.evaluate("() => localStorage.getItem('ramp.muted')")

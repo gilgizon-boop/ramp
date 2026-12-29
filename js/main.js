@@ -155,6 +155,14 @@
       tone(d, 950, 260, 0.09, 'square', 0.2);
       noise(d, 0.06, 0.6, 'bandpass', 3200, 1600, 3);
     }, x),
+    dash: (x) => play((d) => {
+      noise(d, 0.18, 0.55, 'bandpass', 500, 2400, 1.4);
+      tone(d, 130, 420, 0.16, 'sawtooth', 0.16);
+    }, x),
+    rocket: (x) => play((d) => {
+      noise(d, 0.28, 0.65, 'bandpass', 900, 2800, 1.2);
+      tone(d, 180, 720, 0.24, 'square', 0.12);
+    }, x),
     // давка солдата: сочный сплющивающий звук и отскок
     stomp: (x) => play((d) => {
       noise(d, 0.18, 0.8, 'lowpass', 800, 150);
@@ -356,7 +364,7 @@
   function toggleCalm() { calm = !calm; store.set('calm', calm); applySettings(); }
   function saveBest() { best = Math.max(best, score); store.set('best', best); }
   let monster = null;
-  let buildings = [], enemies = [], civs = [], shots = [], parts = [], texts = [];
+  let buildings = [], enemies = [], civs = [], shots = [], rockets = [], parts = [], texts = [];
   let bricks = [];           // кирпичи и куски стен: летят, падают и складываются в руины
   let lastBrickSfx = -1;     // защита от лавины звуков при обвале
   let exitT = 2;             // таймер выхода мирных жителей из зданий
@@ -405,6 +413,7 @@
       x, y: GROUND, vx: 0, vy: 0, w: 64, h: 76, dir: 1,
       onGround: true, climbing: null, floorIndex: 0, climbCd: 0,
       hp: runMaxHp, maxhp: runMaxHp, inv: 0, punch: 0, punchCd: 0, fallFrom: GROUND, chew: 0, upper: false,
+      dash: 0, dashCd: 0, dashHits: [], rocketCd: 0,
     };
   }
 
@@ -465,7 +474,7 @@
 
   function startLevel(n) {
     cfg = levelCfg(n);
-    buildings = []; enemies = []; civs = []; shots = []; parts = []; texts = []; shouts = [];
+    buildings = []; enemies = []; civs = []; shots = []; rockets = []; parts = []; texts = []; shouts = [];
     bricks = []; exitT = 2;
     let x = 220;
     for (let i = 0; i < cfg.count; i++) {
@@ -588,6 +597,23 @@
   function debris(x, y, n, col) {
     for (let i = 0; i < n; i++) {
       parts.push({ x, y, vx: rand(-140, 140), vy: rand(-260, -40), t: rand(0.4, 0.95), col, size: rand(3, 7), puff: Math.random() < 0.35 });
+    }
+  }
+
+  function meatBurst(x, y, dir = 0, n = 12) {
+    const count = calm ? Math.max(4, Math.round(n * 0.5)) : n;
+    const colors = ['#8f3f32', '#b85c45', '#d58a68', '#6b2d28'];
+    for (let i = 0; i < count; i++) {
+      const angle = rand(0, Math.PI * 2);
+      const speed = rand(110, 340);
+      parts.push({
+        x: x + rand(-8, 8), y: y + rand(-8, 8),
+        vx: Math.cos(angle) * speed + dir * 90,
+        vy: Math.sin(angle) * speed - 120,
+        t: rand(0.65, 1.25), col: i % 6 === 0 ? CREAM : colors[i % colors.length],
+        size: rand(5, 12), puff: false, meat: true,
+        rot: rand(0, Math.PI * 2), vr: rand(-14, 14),
+      });
     }
   }
 
@@ -811,12 +837,80 @@
     SFX.shoot(ox);
   }
 
-  function stompSoldier(e, idx) {
-    boom(e.x, e.y - e.h / 2, MID_LIGHT);
+  function fireRocket() {
+    const m = monster;
+    const ox = m.x + m.w / 2 + m.dir * 34;
+    const oy = m.y - m.h * 0.65;
+    let target = null, best = Infinity;
+    for (const e of enemies) {
+      const dx = e.x - ox;
+      if (dx * m.dir < -60) continue;
+      const dy = e.y - e.h / 2 - oy;
+      const d = Math.hypot(dx, dy);
+      if (d < best) { best = d; target = e; }
+    }
+    const tx = target ? target.x : ox + m.dir * 650;
+    const ty = target ? target.y - target.h / 2 : oy + 180;
+    const d = Math.hypot(tx - ox, ty - oy) || 1;
+    rockets.push({
+      x: ox, y: oy,
+      vx: (tx - ox) / d * 560 || m.dir * 560,
+      vy: (ty - oy) / d * 560,
+      t: 3,
+    });
+    SFX.rocket(ox);
+  }
+
+  function explodeRocket(r) {
+    boom(r.x, r.y, MID_LIGHT);
+    const m = monster;
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      const dx = e.x - r.x, dy = e.y - e.h / 2 - r.y;
+      if (Math.hypot(dx, dy) > 125) continue;
+      e.hp -= 3;
+      e.flash = 0.2;
+      const dir = dx < 0 ? -1 : 1;
+      if (e.hp <= 0) killEnemy(e, i, !m.onGround, dir, false);
+      else meatBurst(e.x, e.y - e.h / 2, dir, 5);
+    }
+  }
+
+  function updateRockets(dt) {
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const r = rockets[i];
+      r.x += r.vx * dt;
+      r.y += r.vy * dt;
+      r.t -= dt;
+      let hit = false;
+      for (const e of enemies) {
+        const ey = e.y - e.h / 2;
+        if (Math.abs(r.x - e.x) < e.w / 2 + 12 && Math.abs(r.y - ey) < e.h / 2 + 12) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit || r.y >= GROUND || r.t <= 0) {
+        explodeRocket(r);
+        rockets.splice(i, 1);
+      } else if (r.x < camX - 100 || r.x > camX + W + 100 || r.y < -80) {
+        rockets.splice(i, 1);
+      }
+    }
+  }
+
+  function killEnemy(e, idx, airborne, dir = 0, withBoom = true) {
+    const x = e.x, y = e.y - e.h / 2;
+    if (withBoom) boom(x, y, MID_LIGHT);
+    meatBurst(x, y, dir, e.type === 'tank' ? 18 : 12);
     score += e.score;
-    addText(e.x, e.y - e.h - 10, '+' + e.score, PAPER);
-    onEnemyKilled(e, true);
+    addText(x, e.y - e.h - 10, '+' + e.score, PAPER);
+    onEnemyKilled(e, airborne);
     enemies.splice(idx, 1);
+  }
+
+  function stompSoldier(e, idx) {
+    killEnemy(e, idx, true);
     SFX.stomp(e.x);
     pose.landT = 0.12;                  // мультяшное сплющивание при приземлении
     shake(0.1, 3);
@@ -838,13 +932,7 @@
         e.hp--;
         e.flash = 0.15;
         e.x += m.dir * 16;
-        if (e.hp <= 0) {
-          boom(e.x, e.y - e.h / 2, MID_LIGHT);
-          score += e.score;
-          addText(e.x, e.y - e.h - 10, '+' + e.score, PAPER);
-          onEnemyKilled(e, !m.onGround);
-          enemies.splice(i, 1);
-        }
+        if (e.hp <= 0) killEnemy(e, i, !m.onGround, m.dir);
       }
     }
 
@@ -956,6 +1044,8 @@
     m.punchCd = Math.max(0, m.punchCd - dt);
     m.inv = Math.max(0, m.inv - dt);
     m.climbCd = Math.max(0, m.climbCd - dt);
+    m.dashCd = Math.max(0, m.dashCd - dt);
+    m.rocketCd = Math.max(0, m.rocketCd - dt);
     if (m.punch > 0) m.punch -= dt;
     if (m.chew > 0) m.chew -= dt;
 
@@ -963,6 +1053,21 @@
     const R = keys['ArrowRight'] || keys['KeyD'];
     const U = keys['ArrowUp'] || keys['KeyW'];
     const D = keys['ArrowDown'] || keys['KeyS'];
+
+    if ((keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyK']) && m.dashCd <= 0 && m.onGround && !m.climbing) {
+      const dir = L ? -1 : R ? 1 : m.dir;
+      m.dir = dir;
+      m.dash = 0.22;
+      m.dashCd = 0.8;
+      m.dashHits = [];
+      m.vx = dir * 760;
+      m.inv = Math.max(m.inv, 0.25);
+      SFX.dash(m.x + m.w / 2);
+    }
+    if (keys['KeyR'] && m.rocketCd <= 0 && !m.climbing) {
+      m.rocketCd = 0.9;
+      fireRocket();
+    }
 
     if (m.climbing) {
       const b = m.climbing;
@@ -985,6 +1090,24 @@
     }
 
     if (!m.climbing) {
+      if (m.dash > 0) {
+        m.dash -= dt;
+        m.vx = m.dir * 760;
+        m.x += m.vx * dt;
+        const mcx = m.x + m.w / 2, mcy = m.y - m.h / 2;
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          if (m.dashHits.includes(e)) continue;
+          const ey = e.y - e.h / 2;
+          if (Math.abs(mcx - e.x) >= m.w / 2 + e.w / 2 + 18 || Math.abs(mcy - ey) >= m.h / 2 + e.h / 2 + 12) continue;
+          m.dashHits.push(e);
+          e.hp -= 2;
+          e.flash = 0.15;
+          e.x += m.dir * 24;
+          if (e.hp <= 0) killEnemy(e, i, !m.onGround, m.dir);
+          else meatBurst(e.x, e.y - e.h / 2, m.dir, 6);
+        }
+      } else {
       if (m.onGround) {
         const chewSlow = m.chew > 0 ? 0.35 : 1;
         m.vx = ((R ? 200 : 0) - (L ? 200 : 0)) * chewSlow;
@@ -1045,6 +1168,7 @@
           }
         }
       }
+      }
       m.x = clamp(m.x, 10, WORLD_W - m.w - 10);
     }
 
@@ -1102,6 +1226,7 @@
         m.hp = m.maxhp;
         m.inv = 2.5;
         shots = [];
+        rockets = [];
         addText(m.x + m.w / 2, m.y - m.h - 12, 'ЖИЗНЬ ПОТЕРЯНА', PAPER);
       }
     }
@@ -1123,6 +1248,7 @@
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.vy += GRAV * (p.puff ? 0.08 : 0.5) * dt;
+      if (p.meat) p.rot += p.vr * dt;
       p.t -= dt;
     }
     parts = parts.filter((p) => p.t > 0);
@@ -1153,6 +1279,7 @@
     if (state === 'play' || state === 'clear') {
       updateBricks(dt);
       updateShots(dt);
+      updateRockets(dt);
     }
     updateFx(dt);
     updateToasts(dt);
@@ -2015,6 +2142,21 @@
     }
     if (monster) drawMonster();
 
+    for (const r of rockets) {
+      ctx.save();
+      ctx.translate(r.x, r.y);
+      ctx.rotate(Math.atan2(r.vy, r.vx));
+      ctx.fillStyle = MID_DARK;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      rr(-14, -5, 28, 10, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = LIGHT;
+      rr(-8, -3, 12, 6, 3); ctx.fill();
+      ctx.fillStyle = PAPER;
+      ctx.beginPath(); ctx.moveTo(-14, -4); ctx.lineTo(-25, 0); ctx.lineTo(-14, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
     // Выстрелы
     for (const s of shots) {
       ctx.fillStyle = PAPER;
@@ -2032,7 +2174,18 @@
       ctx.fillStyle = p.col;
       ctx.save();
       ctx.translate(p.x, p.y);
-      if (p.puff) {
+      if (p.meat) {
+        ctx.rotate(p.rot);
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-p.size * 0.55, -p.size * 0.25);
+        ctx.lineTo(-p.size * 0.15, -p.size * 0.55);
+        ctx.lineTo(p.size * 0.5, -p.size * 0.3);
+        ctx.lineTo(p.size * 0.6, p.size * 0.25);
+        ctx.lineTo(p.size * 0.1, p.size * 0.55);
+        ctx.lineTo(-p.size * 0.5, p.size * 0.3);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (p.puff) {
         ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(0, 0, p.size, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       } else {
